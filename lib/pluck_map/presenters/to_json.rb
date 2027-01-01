@@ -63,11 +63,18 @@ module PluckMap
     end
 
     def prepare_PluckMap_Relationships_Many(attribute)
-      PluckMap::JsonSubqueryAggregate.new(attribute.scope, to_json_object(attribute.attributes))
+      json_subquery(PluckMap::JsonSubqueryAggregate.new(attribute.scope, to_json_object(attribute.attributes)))
     end
 
     def prepare_PluckMap_Relationships_One(attribute)
-      Arel.sql("(#{attribute.scope.select(to_json_object(attribute.attributes)).to_sql})")
+      sql = attribute.scope.select(to_json_object(attribute.attributes)).to_sql
+      json_subquery(Arel.sql("(#{sql})"))
+    end
+
+    def json_subquery(node)
+      # SQLite can lose the JSON subtype across a subquery boundary.
+      return node unless visitor.is_a?(Arel::Visitors::SQLite)
+      Arel::Nodes::NamedFunction.new("json", [node])
     end
 
     def wrap_aggregate(subquery)
